@@ -1,0 +1,377 @@
+/* ========== 全局 ========== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #e8e8e8;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+}
+
+.screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hidden { display: none !important; }
+
+/* ========== 封面 ========== */
+.cover {
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  width: 100%;
+  height: 100%;
+}
+
+.cover-bg {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+/* ========== 标题图 ========== */
+.title-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  z-index: 10;
+}
+
+/* ========== 开始游戏两张图 ========== */
+.start-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  z-index: 12;
+}
+
+/* ========== "找到你"图层 ========== */
+.found-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+  overflow: hidden;
+}
+
+/* 单个"找到你"：容器裁切 + 内部整图偏移 */
+.found-item {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.found-item img {
+  display: block;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/*
+ * 只保留红色层：滤掉黑色文字
+ * 原理——红色饱和度高，黑色几乎无饱和度；
+ * 提高饱和度 + 提高对比度，黑色会被压成白/透明色域，红色保留
+ */
+.found-item.only-red img {
+  filter: saturate(6) contrast(1.5) brightness(1.1);
+  mix-blend-mode: normal;
+}
+
+/* 复制蔓延层 */
+.copy-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  overflow: hidden;
+}
+
+/* ========== 点击热区（位置由 JS 动态设置） ========== */
+.hit-area {
+  position: absolute;
+  left: 50.78%;
+  top: 56.30%;
+  width: 39.22%;
+  height: 14.44%;
+  cursor: pointer;
+  border-radius: 4px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  z-index: 20;
+  transition: left 0.05s, top 0.05s, width 0.05s, height 0.05s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hit-area:focus-visible {
+  outline: 1px dashed rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+/* ========== 黑场 ========== */
+.blackout {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 9999;
+  opacity: 0;
+  pointer-events: auto;
+}
+
+.blackout.on {
+  opacity: 1;
+}
+
+/* ========== 故障特效（封面阶段） ========== */
+.glitch-rgb {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.glitch-layer {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  will-change: transform;
+}
+
+/* 红通道 */
+.glitch-r {
+  filter: grayscale(1) sepia(1) hue-rotate(-45deg) saturate(12) brightness(1.1);
+  mix-blend-mode: screen;
+}
+
+/* 青通道 */
+.glitch-c {
+  filter: grayscale(1) sepia(1) hue-rotate(165deg) saturate(12) brightness(1.05);
+  mix-blend-mode: screen;
+}
+
+/* 横向撕裂切片 */
+.glitch-slices {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 7;
+  overflow: hidden;
+}
+
+.glitch-slice {
+  position: absolute;
+  left: -4%;
+  width: 108%;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  will-change: transform;
+}
+
+/* 闪白 */
+.glitch-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  background: #fff;
+  opacity: 0;
+}
+
+/* 整屏抖动 */
+@keyframes glitchShake {
+  10%, 90% { transform: translate(-1.5px, 1px) rotate(-0.15deg); }
+  20%, 80% { transform: translate(3px, -1.5px) rotate(0.2deg); }
+  30%, 50%, 70% { transform: translate(-5px, 1.5px) rotate(-0.25deg); }
+  40%, 60% { transform: translate(5px, -1px) rotate(0.25deg); }
+}
+
+.cover.glitching {
+  animation: glitchShake 0.42s cubic-bezier(.36, .07, .19, .97) both;
+}
+
+/* 竖屏时所有图层跟随底图裁切中心 */
+@media (orientation: portrait) {
+  .glitch-layer,
+  .glitch-slice {
+    background-position: 32% center;
+  }
+}
+
+/* ========== 蓝屏画面 ========== */
+.bsod-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #000;
+  overflow: hidden;
+}
+
+/*
+ * 原图 2590x1619，上下各有 81px 黑边（各占 5%）
+ * 内容区 2590x1458，宽高比 1.7764 ≈ 16:9
+ *
+ * 做法：用 height 撑满 + 负 margin 精确裁掉上下黑边
+ * 图片高度设为 100/0.9006 ≈ 111.04%，再用 top 负偏移把上黑边推出去
+ */
+.bsod-img {
+  position: absolute;
+  left: 0;
+  top: -5%;
+  width: 100%;
+  height: 111.04%;   /* 100 / 0.9006，把内容区撑满屏幕高度 */
+  object-fit: fill;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* ========== 加载页 ========== */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  background: #0a0a0c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: opacity 0.6s ease;
+}
+
+.loading-screen.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-title {
+  font-size: clamp(24px, 5.5vw, 42px);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #f0f0f0;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.18);
+  margin-bottom: clamp(24px, 5vh, 50px);
+}
+
+/* ---------- 加载舞台 ---------- */
+.loading-stage {
+  position: relative;
+  width: min(92vw, 900px);
+  aspect-ratio: 1920 / 1080;
+  max-height: 62vh;
+}
+
+/* 场景底图（material3 / material2 / material4） */
+.load-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 跳跳（绝对定位，靠 transform 移动）
+ * jumpjump-run.png 已裁出内容区，宽高比 ≈ 0.941
+ * 场景里角色高度约占场景高度的 32%（content y 高度 347/1080）
+ */
+.load-chara {
+  position: absolute;
+  left: 0;
+  /* 脚踩进度条：进度条在场景高度约 65.5% 处（708/1080） */
+  bottom: 34.4%;
+  height: 28%;
+  width: auto;
+  transform: translateX(0);
+  transition: transform 0.08s linear, opacity 0.3s ease;
+  user-select: none;
+  -webkit-user-drag: none;
+  z-index: 3;
+}
+
+/* ---------- 进度文字 ---------- */
+.loading-text {
+  margin-top: clamp(10px, 2vh, 22px);
+  font-size: clamp(11px, 2.2vw, 14px);
+  letter-spacing: 0.16em;
+  color: rgba(230, 230, 230, 0.55);
+}
+
+/* ---------- 点击屏幕任意位置开始 ---------- */
+.loading-enter {
+  margin-top: clamp(10px, 2vh, 20px);
+  font-size: clamp(11px, 2.1vw, 13px);
+  letter-spacing: 0.22em;
+  color: rgba(200, 200, 200, 0.5);
+  padding: 6px 14px;
+  user-select: none;
+  animation: enterBreath 2.6s ease-in-out infinite;
+}
+
+@keyframes enterBreath {
+  0%, 100% {
+    opacity: 0.28;
+    color: rgba(200, 200, 200, 0.4);
+  }
+  50% {
+    opacity: 1;
+    color: rgba(240, 240, 240, 0.92);
+  }
+}
+
+.loading-screen.ready {
+  cursor: pointer;
+}
+
+/* ========== 转场遮罩 ========== */
+.scene-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 25000;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+
+.scene-fade.on {
+  opacity: 1;
+}
+
+/* ========== 竖屏适配 ========== */
+@media (orientation: portrait) {
+  .cover-bg { background-position: 32% center; }
+  .title-img, .start-img, .found-img {
+    object-position: 32% center;
+  }
+}
