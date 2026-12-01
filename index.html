@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="上学模拟器" />
+  <title>上学模拟器</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+
+  <!-- ========== 加载页 ========== -->
+  <div id="loading" class="loading-screen">
+    <div class="loading-title">上学模拟器</div>
+
+    <!-- 加载舞台 -->
+    <div class="loading-stage">
+      <!-- 场景底图（material3 / material2 / material4 切换） -->
+      <img class="load-scene" id="loadScene" src="assets/material3.png" alt="" draggable="false" />
+
+      <!-- 跳跳（奔跑，沿进度条移动，已裁出内容区） -->
+      <img class="load-chara" id="loadChara" src="assets/jumpjump-run.png" alt="" draggable="false" />
+    </div>
+
+    <!-- 进度文字 -->
+    <div class="loading-text" id="loadingText">加载中 0%</div>
+
+    <!-- 点击任意位置开始 -->
+    <div class="loading-enter hidden" id="loadingEnter">点 击 屏 幕 任 意 位 置 开 始</div>
+  </div>
+
+  <!-- ========== 转场遮罩 ========== -->
+  <div class="scene-fade" id="sceneFade"></div>
+
+  <!-- ========== 封面层 ========== -->
+  <div id="cover" class="screen cover hidden">
+    <div class="cover-bg" id="coverBg"></div>
+
+    <div class="glitch-rgb" id="glitchRgb" aria-hidden="true">
+      <div class="glitch-layer glitch-r" id="glitchR"></div>
+      <div class="glitch-layer glitch-c" id="glitchC"></div>
+    </div>
+
+    <div class="glitch-slices" id="glitchSlices" aria-hidden="true"></div>
+    <div class="glitch-flash" id="glitchFlash" aria-hidden="true"></div>
+
+    <img class="title-img" id="titleImg" src="assets/title.png" alt="上学模拟器" draggable="false" />
+    <img class="start-img" id="start1" src="assets/start.png" alt="开始游戏" draggable="false" />
+    <img class="start-img hidden" id="start2" src="assets/start2.png" alt="开始游戏" draggable="false" />
+
+    <div class="found-layer" id="foundLayer" aria-hidden="true"></div>
+    <div class="copy-layer" id="copyLayer" aria-hidden="true"></div>
+
+    <button class="hit-area" id="startHit" type="button" aria-label="开始游戏"></button>
+  </div>
+
+  <script src="src/audio.js"></script>
+  <script src="src/loader.js"></script>
+  <script src="src/cover.js"></script>
+</body>
+</html>
