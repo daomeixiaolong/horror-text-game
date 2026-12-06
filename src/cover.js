@@ -277,6 +277,36 @@
     glitchPendingTimers = [];
   }
 
+  /* 独立的故障音效播放（不依赖音效池，确保能响） */
+  var zapEl = null;
+
+  function playZap(volume) {
+    try {
+      /* 复用同一个 Audio 对象，重新从头播 */
+      if (!zapEl) {
+        zapEl = new Audio(SFX_ZAP);
+        zapEl.preload = "auto";
+      }
+      zapEl.volume = volume != null ? volume : 0.5;
+      try { zapEl.currentTime = 0; } catch (e) {}
+      var pr = zapEl.play();
+      if (pr && pr.catch) {
+        pr.catch(function (e) {
+          console.warn("[glitch] 故障音效播放失败:", e.message);
+          /* 失败重试一次 */
+          setTimeout(function () {
+            try {
+              zapEl.load();
+              zapEl.play().catch(function () {});
+            } catch (err) {}
+          }, 50);
+        });
+      }
+    } catch (e) {
+      console.warn("[glitch] 故障音效异常:", e.message);
+    }
+  }
+
   /* 启动随机循环：每 3~5 秒一次（故障时闪露阴暗背景）
    * 音效比视觉提前 SFX_LEAD_MS 毫秒播放 */
   function scheduleGlitch() {
@@ -290,9 +320,9 @@
 
       var heavyGuess = Math.random() < 0.35;
 
-      /* 先放音效 */
+      /* 先放音效（用独立 Audio，确保能响） */
       if (SFX_ZAP) {
-        AudioEngine.playSFX(SFX_ZAP, { volume: heavyGuess ? 0.6 : 0.35 });
+        playZap(heavyGuess ? 0.6 : 0.35);
       }
 
       /* 0.5 秒后再爆发视觉故障 */
@@ -425,9 +455,9 @@
     glitchStopped = false;
     glitchActive = false;
 
-    /* 先放电流音效，提前 0.5 秒 */
+    /* 先放电流音效，提前 0.5 秒（用独立 Audio，确保能响） */
     if (SFX_ZAP) {
-      AudioEngine.playSFX(SFX_ZAP, { volume: 0.6 });
+      playZap(0.6);
     }
 
     /* 等 0.5 秒后再爆发视觉故障（和其他故障一致） */
@@ -676,27 +706,178 @@
   }
 
   /* ==========================================================
-   *  主流程
+   *  主流程（流水线式：从任意阶段开始，一直跑到结束）
    * ========================================================== */
-  async function startCutscene() {
-    if (started) return;
+  var runId = 0;
+
+  /* 阶段顺序表（foundRed 与 foundWhite 是同一阶段，保留别名） */
+  var STAGES = ["flicker", "foundWhite", "spread", "blackout", "bsod"];
+
+  var STAGE_ALIAS = {
+    "foundRed": "foundWhite",   /* 别名：跳到红色也走同一段 */
+  };
+
+  /**
+   * 运行流程
+   * @param {string} fromStage 从哪个阶段开始（默认 flicker = 从头）
+   */
+  async function runPipeline(fromStage) {
+    var myId = ++runId;
+
+    /* 处理别名 */
+    var stageName = STAGE_ALIAS[fromStage] || fromStage || "flicker";
+    var startIdx = STAGES.indexOf(stageName);
+    if (startIdx < 0) startIdx = 0;
+
+    console.log("[pipeline] 从阶段 " + STAGES[startIdx] + " 开始");
+
+    /* 准备：停掉封面故障、停 BGM */
+    stopGlitchLoop();
+    unlockAudio();
+    AudioEngine.pauseBGM();
     started = true;
     startHit.style.display = "none";
 
-    /* 封面故障循环停止 */
-    stopGlitchLoop();
+    for (var i = startIdx; i < STAGES.length; i++) {
+      if (myId !== runId) {
+        console.log("[pipeline] 被中断");
+        return;
+      }
 
-    /* 先解锁音频(如果还没), 然后立刻停止背景音乐 */
-    unlockAudio();
-    AudioEngine.pauseBGM();
-    console.log("[cutscene] 背景音乐已停止");
+      var stage = STAGES[i];
+      console.log("[pipeline] 执行阶段: " + stage);
 
-    await phase1Flicker();
-    await phase2TitleChange();
-    await phase3CopySpread();
-    phase4Blackout();
-    await phase5BSOD();
+      switch (stage) {
+        case "flicker":
+          await phase1Flicker();
+          break;
+
+        case "foundWhite":
+          await phase2TitleChange();
+          break;
+
+        case "spread":
+          await phase3CopySpread();
+          break;
+
+        case "blackout":
+          /* 只负责变黑；3 秒等待由 phase5BSOD 内部处理 */
+          phase4Blackout();
+          break;
+
+        case "bsod":
+          await phase5BSOD();
+          break;
+      }
+    }
+
+    if (myId === runId) {
+      console.log("[pipeline] 流程全部完成");
+    }
   }
+
+  /* ==========================================================
+   *  旧入口保留：点击「开始游戏」
+   * ========================================================== */
+  async function startCutscene() {
+    if (started) return;
+    runPipeline("flicker");
+  }
+
+  /* 中断检查 */
+  function checkAbort(myRunId) {
+    return myRunId !== runId;
+  }
+
+  /* 强制中断所有进行中的流程 */
+  function abortAll() {
+    runId++;
+    runId++; /* 双保险 */
+    AudioEngine.stopAll();
+    AudioEngine.pauseBGM();
+
+    var bsod = document.getElementById("bsodWrap");
+    if (bsod && bsod.parentNode) bsod.parentNode.removeChild(bsod);
+    if (copyLayer) copyLayer.innerHTML = "";
+    removeFound();
+    if (glitchSlices) glitchSlices.innerHTML = "";
+    if (glitchRgb) glitchRgb.style.opacity = "0";
+
+    hide(start1);
+    hide(start2);
+    hide(titleImg);
+
+    /* 重置封面初始状态 */
+    var black = document.getElementById("blackout");
+    if (black) { black.classList.remove("on"); black.style.display = "none"; }
+
+    started = false;
+  }
+
+  /* ==========================================================
+   *  开发者接口（供 devtools.js 调用）
+   * ========================================================== */
+  window.DevHooks = {
+    /* 手动触发一次故障 */
+    fireGlitch: function () {
+      fireGlitch({ revealDark: true });
+    },
+
+    /**
+     * 从指定阶段开始跑完整流程（一直跑到蓝屏结束）
+     * phase: flicker | foundWhite | foundRed | spread | blackout | bsod
+     */
+    jumpToPhase: function (phase) {
+      console.log("[dev] 跳转到阶段:", phase);
+
+      /* 先彻底重置 */
+      abortAll();
+
+      /* 确保封面可见 */
+      var coverEl = document.getElementById("cover");
+      if (coverEl) coverEl.classList.remove("hidden");
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) loadingEl.style.display = "none";
+      var fadeEl = document.getElementById("sceneFade");
+      if (fadeEl) { fadeEl.classList.remove("on"); fadeEl.style.display = "none"; }
+
+      /* 根据阶段准备视觉状态 */
+      switch (phase) {
+        case "flicker":
+          /* 从头开始：明亮背景 + 标题 + 开始按钮 */
+          setBackground(BG_BRIGHT);
+          show(titleImg);
+          show(start1);
+          hide(start2);
+          setHitTo(HIT_START1);
+          break;
+
+        case "foundWhite":
+        case "foundRed":
+        case "spread":
+          /* 中段：阴暗背景 + 隐藏标题和按钮 */
+          setBackground(BG_DARK);
+          hide(titleImg);
+          hide(start1);
+          hide(start2);
+          break;
+
+        case "blackout":
+        case "bsod":
+          /* 后段：什么都不显示 */
+          hide(titleImg);
+          hide(start1);
+          hide(start2);
+          break;
+      }
+
+      /* 启动流水线 */
+      runPipeline(phase);
+    },
+
+    /* 是否有流程在跑 */
+    isRunning: function () { return started; },
+  };
 
   startHit.addEventListener("click", startCutscene);
 
